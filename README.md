@@ -45,7 +45,7 @@ Copy-Item .env.example .env
 - [Structured outputs](https://aistudio.google.com/docs/structured-output)
 - [REST API](https://aistudio.google.com/api-reference/generate-content)
 
-Старые `gemini-1.5-flash` из исходного примера не используются. Файлы `.env.example` и `env.example` содержат одинаковую актуальную конфигурацию без ключа.
+Старые `gemini-1.5-flash` из исходного примера не используются. Файл `.env.example` содержит актуальную конфигурацию без ключа.
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
