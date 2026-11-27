@@ -178,7 +178,8 @@ class Client:
                     raise LLMError(f"Этап {stage}: {detail}. Исчерпаны {attempt} попытки; отчёт не создан.") from None
                 self.log(f"  Повтор {attempt}/{self.settings.retries}: {detail}")
                 if not isinstance(exc, httpx.HTTPError):
-                    correction = "\nИсправь предыдущую ошибку структуры/ссылок и верни ПОЛНЫЙ ответ заново: " + detail
+                    correction += "\nИсправь ошибку структуры/ссылок и верни ПОЛНЫЙ ответ заново, " \
+                                  "соблюдая также ВСЕ предыдущие замечания: " + detail
                 else:
                     time.sleep(min(2 ** attempt, 30))
         raise AssertionError("unreachable")

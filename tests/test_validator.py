@@ -225,6 +225,22 @@ class LLMTests(TempTest):
             client.ask("test", "s", "p", Extraction, lambda _: None)
         self.assertEqual(len(client.calls), 2)
 
+    def test_retry_retains_all_previous_validation_feedback(self):
+        prompts = []
+        def handler(request):
+            prompts.append(json.loads(request.content)['contents'][0]['parts'][0]['text'])
+            return self.response('{"requirements":[],"excluded":[]}')
+        client = self.client(handler)
+        client.settings = settings(retries=3)
+        failures = iter(['missing reference B0003', 'missing fail for complete', None])
+        def validate(_):
+            error = next(failures)
+            if error:
+                raise ValueError(error)
+        client.ask('test', 's', 'p', Extraction, validate)
+        self.assertIn('missing reference B0003', prompts[2])
+        self.assertIn('missing fail for complete', prompts[2])
+
     def test_output_truncation_is_not_accepted(self):
         client = self.client(lambda _: httpx.Response(200, json={"candidates": [{"finishReason": "MAX_TOKENS"}]}))
         with self.assertRaises(LLMError):

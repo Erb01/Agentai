@@ -94,13 +94,18 @@ class Engine:
         for c in result.checks:
             refs = re.findall(r"\b(?:B\d{4,}|R-\d{4,})\b", c.reason)
             if not refs or not set(refs) <= self.blocks.keys() | req_ids:
-                raise ValueError("Каждое обоснование набора должно содержать существующий Bxxxx или R-xxxx.")
+                raise ValueError(f"Обоснование критерия {c.criterion} должно содержать существующий "
+                                 f"Bxxxx или R-xxxx. Неизвестные ссылки: {sorted(set(refs) - (self.blocks.keys() | req_ids))}. "
+                                 "Если ссылок нет, добавь хотя бы одну подходящую из full_document/all_requirements.")
         for f in result.findings:
             self.finding(f, COLLECTION)
         failed = {c.criterion for c in result.checks if c.status == "fail"}
         new = {f.criterion for f in result.findings}
         if not new <= failed or not failed <= new | {f.criterion for f in existing}:
-            raise ValueError("Каждый fail набора требует нового или существующего дефекта того же критерия; finding требует fail.")
+            raise ValueError(f"Критерии новых findings без статуса fail: {sorted(new - failed)} — "
+                             "поставь соответствующим checks статус fail. "
+                             f"Статус fail без нового/существующего дефекта: {sorted(failed - new - {f.criterion for f in existing})} — "
+                             "добавь обоснованный finding либо исправь статус. Остальные критерии и ссылки сохрани.")
 
     def run(self) -> tuple[list[Requirement], list[Skipped], list[Assessment], SetReview]:
         context = self.doc.context()
