@@ -9,7 +9,7 @@ from . import prompts
 from .document import Document, normalized
 from .llm import Client
 from .schema import (COLLECTION, INDIVIDUAL, Assessment, Check, Extraction, Finding,
-                     Requirement, Review, SetReview, Skipped)
+                     Requirement, Review, SetReview, Skipped, extraction_contract, unpack_extraction)
 
 
 def pack(value: object) -> str:
@@ -117,9 +117,11 @@ class Engine:
         for i, chunk in enumerate(chunks, 1):
             self.log(f"[1/3] Нарезка: пакет {i}/{len(chunks)} ({len(chunk)} блоков)")
             expected = {b["id"] for b in chunk}
-            result = self.client.ask(f"extract-{i}", prompts.SYSTEM + prompts.EXTRACT,
-                                     pack(dict(target_blocks=chunk, full_document=context)), Extraction,
-                                     lambda r: self.validate_extraction(r, expected))
+            contract = extraction_contract([b["id"] for b in chunk])
+            keyed = self.client.ask(f"extract-{i}", prompts.SYSTEM + prompts.EXTRACT,
+                                   pack(dict(document_title=self.doc.title, target_blocks=chunk)), contract,
+                                   lambda r: self.validate_extraction(unpack_extraction(r), expected))
+            result = unpack_extraction(keyed)
             drafts.extend(result.requirements)
             excluded.extend(result.excluded)
         if not drafts:

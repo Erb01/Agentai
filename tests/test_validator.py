@@ -239,9 +239,12 @@ class PipelineTests(TempTest):
 
             def ask(self, stage, system, prompt, contract, validate):
                 payload = json.loads(prompt)
-                if contract is Extraction:
-                    result = Extraction(requirements=[Draft(block_id=b.id, source_id="", quote=b.text, summary="Проверяемое правило") for b in doc.blocks[2:]],
-                                        excluded=[Skipped(block_id=b.id, reason="Заголовок раздела.") for b in doc.blocks[:2]])
+                if contract.__name__ == "ExtractionBatch":
+                    result = contract.model_validate({
+                        b["id"]: dict(requirements=[] if b["id"] in {"B0001", "B0002"} else
+                                      [dict(source_id="", quote=b["text"], summary="Проверяемое правило")],
+                                      context_reason="Заголовок раздела." if b["id"] in {"B0001", "B0002"} else "")
+                        for b in payload["target_blocks"]})
                 elif contract is Review:
                     result = Review(assessments=[Assessment(requirement_id=r["id"], checks=checks(INDIVIDUAL), findings=[]) for r in payload["target_requirements"]])
                 else:

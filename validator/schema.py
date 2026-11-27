@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
 class Strict(BaseModel):
@@ -29,6 +29,33 @@ class Skipped(Strict):
 class Extraction(Strict):
     requirements: list[Draft]
     excluded: list[Skipped]
+
+
+class ExtractedSpan(Strict):
+    source_id: str
+    quote: str = Field(min_length=8)
+    summary: str = Field(min_length=5)
+
+
+class ClassifiedBlock(Strict):
+    requirements: list[ExtractedSpan]
+    context_reason: str = Field(description="Причина исключения, если requirements пуст; иначе пустая строка")
+
+
+def extraction_contract(block_ids: list[str]) -> type[BaseModel]:
+    # Fixed required keys make omissions and foreign blocks invalid at API schema level.
+    return create_model("ExtractionBatch", __base__=Strict,
+                        **{block_id: (ClassifiedBlock, ...) for block_id in block_ids})
+
+
+def unpack_extraction(result: BaseModel) -> Extraction:
+    requirements, excluded = [], []
+    for block_id, value in result.model_dump().items():
+        if value["requirements"]:
+            requirements.extend(Draft(block_id=block_id, **r) for r in value["requirements"])
+        else:
+            excluded.append(Skipped(block_id=block_id, reason=value["context_reason"]))
+    return Extraction(requirements=requirements, excluded=excluded)
 
 
 class Requirement(Draft):
