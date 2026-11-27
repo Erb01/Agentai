@@ -63,13 +63,15 @@ class LLMError(RuntimeError):
 
 class Client:
     def __init__(self, settings: Settings, log: Callable[[str], None] = print,
-                 cache_dir: Path | None = None, resume: bool = False, fingerprint: str = ""):
+                 cache_dir: Path | None = None, resume: bool = False, fingerprint: str = "",
+                 compatible_fingerprints: tuple[str, ...] = ()):
         self.settings = settings
         self.http = httpx.Client(timeout=settings.timeout, follow_redirects=False)
         self.log = log
         self.last_call = 0.0
         self.calls: list[dict] = []
         self.cache_dir, self.resume, self.fingerprint = cache_dir, resume, fingerprint
+        self.compatible_fingerprints = compatible_fingerprints
 
     def close(self) -> None:
         self.http.close()
@@ -124,16 +126,24 @@ class Client:
         return text, meta
 
     def ask(self, stage: str, system: str, prompt: str, contract: type[T], validate: Callable[[T], None]) -> T:
-        digest = hashlib.sha256(json.dumps([self.fingerprint, self.settings.provider, self.settings.model,
-                                          self.settings.base_url, self.settings.context, system, prompt,
-                                          contract.model_json_schema()], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        def digest_for(fingerprint: str) -> str:
+            return hashlib.sha256(json.dumps([fingerprint, self.settings.provider, self.settings.model,
+                                             self.settings.base_url, self.settings.context, system, prompt,
+                                             contract.model_json_schema()], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        digest = digest_for(self.fingerprint)
         cache = self.cache_dir / f"{digest}.json" if self.cache_dir else None
-        if self.resume and cache and cache.is_file():
+        candidates = [(self.fingerprint, cache)]
+        if self.cache_dir:
+            candidates.extend((fp, self.cache_dir / f"{digest_for(fp)}.json") for fp in self.compatible_fingerprints)
+        for cached_version, candidate in candidates if self.resume else []:
+            if not candidate or not candidate.is_file():
+                continue
             try:
-                saved = json.loads(cache.read_text(encoding="utf-8"))
+                saved = json.loads(candidate.read_text(encoding="utf-8"))
                 result = contract.model_validate(saved["response"])
                 validate(result)
-                self.calls.append(dict(stage=stage, cached=True, validated=True, **saved["meta"]))
+                self.calls.append(dict(stage=stage, cached=True, cached_code_sha256=cached_version,
+                                       validated=True, **saved["meta"]))
                 self.log("  Использован проверенный результат предыдущего обращения к LLM.")
                 return result
             except (ValueError, KeyError, TypeError):

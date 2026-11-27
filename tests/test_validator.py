@@ -241,6 +241,24 @@ class LLMTests(TempTest):
         self.assertIn('missing reference B0003', prompts[2])
         self.assertIn('missing fail for complete', prompts[2])
 
+    def test_cross_version_cache_requires_identical_request_and_revalidation(self):
+        cache = self.root / 'cache'
+        old = self.client(lambda _: self.response('{"requirements":[],"excluded":[]}'),
+                          cache_dir=cache, fingerprint='old')
+        old.ask('test', 's', 'p', Extraction, lambda _: None)
+        called = []
+        new = self.client(lambda _: self.fail('Compatible cache should avoid HTTP'),
+                          cache_dir=cache, fingerprint='new', resume=True, compatible_fingerprints=('old',))
+        new.ask('test', 's', 'p', Extraction, lambda _: called.append(True))
+        self.assertEqual(called, [True])
+        self.assertEqual(new.calls[-1]['cached_code_sha256'], 'old')
+        def reject(_):
+            raise ValueError('New validation rejects response')
+        new.http.close()
+        new.http = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(401)))
+        with self.assertRaises(LLMError):
+            new.ask('test', 's', 'p', Extraction, reject)
+
     def test_output_truncation_is_not_accepted(self):
         client = self.client(lambda _: httpx.Response(200, json={"candidates": [{"finishReason": "MAX_TOKENS"}]}))
         with self.assertRaises(LLMError):

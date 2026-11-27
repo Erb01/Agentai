@@ -91,21 +91,22 @@ class Engine:
     def set_review(self, result: SetReview, existing: list[Finding]) -> None:
         self.checks(result.checks, COLLECTION)
         req_ids = {r.id for r in self.requirements}
+        errors = []
         for c in result.checks:
             refs = re.findall(r"\b(?:B\d{4,}|R-\d{4,})\b", c.reason)
             if not refs or not set(refs) <= self.blocks.keys() | req_ids:
-                raise ValueError(f"Обоснование критерия {c.criterion} должно содержать существующий "
-                                 f"Bxxxx или R-xxxx. Неизвестные ссылки: {sorted(set(refs) - (self.blocks.keys() | req_ids))}. "
-                                 "Если ссылок нет, добавь хотя бы одну подходящую из full_document/all_requirements.")
+                errors.append(f"В checks[{c.criterion}].reason добавь подходящий существующий ID Bxxxx или R-xxxx; "
+                              f"чужие ID удали: {sorted(set(refs) - (self.blocks.keys() | req_ids))}")
         for f in result.findings:
             self.finding(f, COLLECTION)
         failed = {c.criterion for c in result.checks if c.status == "fail"}
         new = {f.criterion for f in result.findings}
         if not new <= failed or not failed <= new | {f.criterion for f in existing}:
-            raise ValueError(f"Критерии новых findings без статуса fail: {sorted(new - failed)} — "
-                             "поставь соответствующим checks статус fail. "
-                             f"Статус fail без нового/существующего дефекта: {sorted(failed - new - {f.criterion for f in existing})} — "
-                             "добавь обоснованный finding либо исправь статус. Остальные критерии и ссылки сохрани.")
+            errors.append(f"Для findings {sorted(new - failed)} поставь checks.status=fail. "
+                          f"Для fail {sorted(failed - new - {f.criterion for f in existing})} добавь findings с ТОЧНО "
+                          "таким же criterion либо исправь статус, если нарушение не доказано")
+        if errors:
+            raise ValueError("Исправь ВСЕ перечисленные ошибки одновременно: " + "; ".join(errors))
 
     def run(self) -> tuple[list[Requirement], list[Skipped], list[Assessment], SetReview]:
         context = self.doc.context()

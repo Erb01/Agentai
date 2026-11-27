@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -39,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", "-o", type=Path, help="Отчёт Markdown (.md), рядом появится JSON")
     parser.add_argument("--env-file", type=Path, default=ROOT / ".env", help="Конфиг .env (по умолчанию корень проекта)")
     parser.add_argument("--resume", action="store_true", help="Использовать проверенные ответы LLM из кеша")
+    parser.add_argument("--resume-cache-version", action="append", default=[], metavar="CODE_SHA256",
+                        help="Допустить кеш указанной версии кода при полном совпадении запроса и повторной валидации")
     parser.add_argument("--force", action="store_true", help="Перезаписать существующие выходные MD/JSON")
     parser.add_argument("--inspect", action="store_true", help="Проверить чтение и показать блоки без LLM и без отчёта")
     parser.add_argument("--version", action="version", version=__version__)
@@ -60,10 +63,13 @@ def main(argv: list[str] | None = None) -> int:
         if not args.force and any(p.exists() for p in (output, output.with_suffix(".json"))):
             raise ValueError("Выходной MD или JSON уже существует. Укажите другой путь либо --force.")
         settings = Settings.from_env()
+        if args.resume_cache_version and (not args.resume or any(not re.fullmatch(r"[0-9a-f]{64}", fp) for fp in args.resume_cache_version)):
+            raise ValueError("--resume-cache-version требует --resume и SHA-256 кода из 64 строчных hex-символов.")
         doc = read_document(source, settings.max_chars)
         print(f"Документ: {doc.title}; блоков: {len(doc.blocks)}. LLM: {settings.provider}/{settings.model}")
         agent_version = version(ROOT)
-        client = Client(settings, cache_dir=output.parent / ".cache", resume=args.resume, fingerprint=code_hash(ROOT))
+        client = Client(settings, cache_dir=output.parent / ".cache", resume=args.resume, fingerprint=code_hash(ROOT),
+                        compatible_fingerprints=tuple(args.resume_cache_version))
         reqs, excluded, assessments, global_review = Engine(doc, client).run()
         markdown, data = build_report(doc, reqs, excluded, assessments, global_review, client.calls,
                                       settings.provider, settings.model, agent_version)
