@@ -38,7 +38,7 @@ class Settings:
         key = os.getenv("GEMINI_API_KEY", "").strip()
         if provider == "gemini" and (not key or key.startswith(("your_", "YOUR_", "<"))):
             raise ValueError("Добавьте GEMINI_API_KEY в .env или выберите LLM_PROVIDER=ollama.")
-        model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite") if provider == "gemini" else os.getenv("OLLAMA_MODEL", "qwen3:8b")
+        model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash") if provider == "gemini" else os.getenv("OLLAMA_MODEL", "qwen3:8b")
         if not re.fullmatch(r"[A-Za-z0-9_.:/-]+", model):
             raise ValueError("Недопустимое имя модели.")
         base = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")

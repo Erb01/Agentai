@@ -39,9 +39,9 @@ Copy-Item .env.example .env
 
 ## Модель и конфигурация
 
-По умолчанию выбран **Google Gemini `gemini-3.5-flash-lite`**, JSON Schema через REST `generateContent`. На дату подготовки проекта документация модели указывает бесплатный уровень; доступность, страны и квоты определяет Google. Платный ключ для запуска не обязателен. Модель можно заменить в `.env` на доступную вашему аккаунту модель с поддержкой structured outputs.
+По умолчанию выбран **Google Gemini `gemini-3.6-flash`**, JSON Schema через REST `generateContent`. На дату подготовки проекта документация модели указывает бесплатный уровень; доступность, страны и квоты определяет Google. Платный ключ для запуска не обязателен. Модель можно заменить в `.env` на доступную вашему аккаунту модель с поддержкой structured outputs.
 
-- [Модель и free tier](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite)
+- [Модель и free tier](https://aistudio.google.com/docs/models/gemini-3.6-flash)
 - [Structured outputs](https://aistudio.google.com/docs/structured-output)
 - [REST API](https://aistudio.google.com/api-reference/generate-content)
 
@@ -51,7 +51,7 @@ Copy-Item .env.example .env
 |---|---|---|
 | `LLM_PROVIDER` | `gemini` | `gemini` или `ollama` |
 | `GEMINI_API_KEY` | пусто | Ключ, нужен для Gemini |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Имя модели |
+| `GEMINI_MODEL` | `gemini-3.6-flash` | Имя модели |
 | `LLM_TIMEOUT` | `240` | Таймаут одного HTTP-запроса, секунды (1–1800) |
 | `LLM_RETRIES` | `3` | Максимум попыток на этап (1–6) |
 | `LLM_MIN_INTERVAL` | `5` | Минимальный интервал запросов, секунды (0–60) |
