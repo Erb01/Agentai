@@ -28,7 +28,12 @@ class Engine:
         included = {r.block_id for r in result.requirements}
         excluded = [s.block_id for s in result.excluded]
         if included | set(excluded) != expected or included & set(excluded) or len(excluded) != len(set(excluded)):
-            raise ValueError("Нарезка: каждый target block должен быть учтён ровно в одной категории; чужие ID запрещены.")
+            seen = included | set(excluded)
+            raise ValueError("Нарезка: учти каждый target block ровно в одной категории. "
+                             f"Пропущены: {sorted(expected - seen)}. "
+                             f"Чужие ID: {sorted(seen - expected)}. "
+                             f"В обеих категориях: {sorted(included & set(excluded))}. "
+                             f"Повторные excluded: {sorted(k for k, v in Counter(excluded).items() if v > 1)}.")
         seen = set()
         for r in result.requirements:
             self.evidence(r.block_id, r.quote)
@@ -101,7 +106,7 @@ class Engine:
         current: list[dict] = []
         size = 0
         for b in context:
-            if current and size + len(b["text"]) > self.client.settings.extraction_chars:
+            if current and (size + len(b["text"]) > self.client.settings.extraction_chars or len(current) >= 24):
                 chunks.append(current)
                 current, size = [], 0
             current.append(b)
