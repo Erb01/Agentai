@@ -41,6 +41,53 @@ def normalized(text: str) -> str:
     return " ".join(text.split())
 
 
+def source_quote(text: str, quote: str, markdown: bool = False) -> str | None:
+    """Map exact rendered Markdown text back to a contiguous original span.
+
+    Only inline emphasis/code markers and whitespace can differ. No fuzzy match,
+    punctuation changes, synonyms, ellipses or missing words are accepted.
+    """
+    def project(value: str) -> tuple[str, list[int]]:
+        removed = set()
+        if markdown:
+            for match in re.finditer(r"\*\*|__|`+", value):
+                removed.update(range(match.start(), match.end()))
+        chars, positions = [], []
+        for i, ch in enumerate(value):
+            if i in removed:
+                continue
+            if ch.isspace():
+                if chars and chars[-1] != " ":
+                    chars.append(" ")
+                    positions.append(i)
+            else:
+                chars.append(ch)
+                positions.append(i)
+        if chars and chars[-1] == " ":
+            chars.pop()
+            positions.pop()
+        return "".join(chars), positions
+
+    projected, positions = project(text)
+    needle, _ = project(quote)
+    if not needle:
+        return None
+    offset = projected.find(needle)
+    if offset < 0:
+        return None
+    start, end = positions[offset], positions[offset + len(needle) - 1] + 1
+    if markdown:
+        while start >= 2 and text[start-2:start] in {"**", "__"}:
+            start -= 2
+        while start > 0 and text[start-1] == "`":
+            start -= 1
+        while text[end:end+2] in {"**", "__"}:
+            end += 2
+        while end < len(text) and text[end] == "`":
+            end += 1
+    return text[start:end]
+
+
 def _docx(path: Path) -> str:
     # Walk paragraphs/tables in their original order. No external links/macros.
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}

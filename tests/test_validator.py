@@ -11,7 +11,7 @@ import httpx
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from validator.document import read_document
+from validator.document import read_document, source_quote
 from validator.engine import Engine
 from validator.llm import Client, LLMError, Settings
 from validator.report import all_findings, build_report
@@ -63,6 +63,14 @@ class DocumentTests(TempTest):
         self.source.write_text(" \n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "пустой"):
             read_document(self.source)
+
+    def test_rendered_markdown_quote_maps_to_verbatim_source(self):
+        original = '**401.** Ответ при отсутствии авторизации.  \n**403.** Доступ запрещён.'
+        result = source_quote(original, '401. Ответ при отсутствии авторизации.', markdown=True)
+        self.assertEqual(result, '**401.** Ответ при отсутствии авторизации.')
+        self.assertIn(result, original)
+        self.assertIsNone(source_quote(original, '401. Ответ при наличии авторизации.', markdown=True))
+        self.assertIsNone(source_quote(original, '401. Ответ при отсутствии авторизации.', markdown=False))
 
     def test_docx_reading_does_not_modify_original(self):
         path = self.root / "input.docx"

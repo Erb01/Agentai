@@ -6,7 +6,7 @@ from collections import Counter
 from typing import Callable
 
 from . import prompts
-from .document import Document, normalized
+from .document import Document, normalized, source_quote
 from .llm import Client
 from .schema import (COLLECTION, INDIVIDUAL, Assessment, Check, Extraction, Finding,
                      Requirement, Review, SetReview, Skipped, extraction_contract, unpack_extraction)
@@ -36,7 +36,7 @@ class Engine:
                              f"Повторные excluded: {sorted(k for k, v in Counter(excluded).items() if v > 1)}.")
         seen = set()
         for r in result.requirements:
-            self.evidence(r.block_id, r.quote)
+            r.quote = self.evidence(r.block_id, r.quote)
             if r.source_id and normalized(r.source_id) not in normalized(self.blocks[r.block_id].text):
                 raise ValueError(f"Исходный идентификатор не найден в {r.block_id}; используй пустую строку, если номера нет.")
             key = (r.block_id, normalized(r.quote))
@@ -44,11 +44,13 @@ class Engine:
                 raise ValueError(f"Повтор одной цитаты в нарезке {r.block_id}.")
             seen.add(key)
 
-    def evidence(self, block_id: str, quote: str) -> None:
+    def evidence(self, block_id: str, quote: str) -> str:
         if block_id not in self.blocks:
             raise ValueError(f"Неизвестный block_id: {block_id}.")
-        if normalized(quote) not in normalized(self.blocks[block_id].text):
+        raw = source_quote(self.blocks[block_id].text, quote, markdown=self.doc.format in {".md", ".markdown"})
+        if raw is None:
             raise ValueError(f"Цитата в {block_id} не совпадает с исходным текстом; нужна дословная непрерывная выдержка.")
+        return raw
 
     def checks(self, checks: list[Check], criteria: dict) -> None:
         counts = Counter(c.criterion for c in checks)
@@ -64,7 +66,7 @@ class Engine:
         if current and current not in finding.requirement_ids:
             raise ValueError("Локальный дефект должен ссылаться на текущее требование.")
         for ev in finding.evidence:
-            self.evidence(ev.block_id, ev.quote)
+            ev.quote = self.evidence(ev.block_id, ev.quote)
         cited_blocks = {ev.block_id for ev in finding.evidence}
         if current:
             if requirements[current].block_id not in cited_blocks:
